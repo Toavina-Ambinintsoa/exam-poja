@@ -1,0 +1,108 @@
+openapi: 3.0.3
+info:
+  title: exam-poja API
+  description: API for submitting images and retrieving submissions (black & white conversion sent by email).
+  version: 1.0.0
+
+servers:
+  - url: /
+
+tags:
+  - name: images
+    description: Image submission and lookup
+
+paths:
+  /images:
+    post:
+      tags: [images]
+      operationId: submitImage
+      summary: Submit an image (jpeg/png) for black & white conversion
+      description: >
+        Synchronous part: the image is uploaded to S3 and the submission is persisted in the
+        database. Asynchronous part: the image is then converted to black & white and an email
+        containing an S3 link is sent to the provided address.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+                - email
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Image file, jpeg or png format
+                email:
+                  type: string
+                  format: email
+                  description: Address the converted image link will be sent to
+      responses:
+        '201':
+          description: Submission created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageSubmission'
+        '400':
+          description: Missing or empty file
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file format (only jpeg and png are accepted)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    get:
+      tags: [images]
+      operationId: findAllImageSubmissions
+      summary: List all image submissions
+      responses:
+        '200':
+          description: List of submissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ImageSubmission'
+
+components:
+  schemas:
+    ImageSubmission:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 5b1c9c3e-9c3a-4e9a-8b0a-6a8f2b0f2b34
+        namefolder:
+          type: string
+          description: S3 prefix under which the original and black & white images are stored
+          example: 5b1c9c3e-9c3a-4e9a-8b0a-6a8f2b0f2b34
+        email:
+          type: string
+          format: email
+          example: you@example.com
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - namefolder
+        - email
+        - createdAt
+
+    Error:
+      type: object
+      properties:
+        message:
+          type: string
+      required:
+        - message
